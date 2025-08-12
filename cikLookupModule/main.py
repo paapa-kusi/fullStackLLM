@@ -1,6 +1,7 @@
 import requests
 from collections import Counter
 
+
 class SecEdgar:
     def __init__(self, fileURL):
         self.fileURL = fileURL
@@ -71,10 +72,13 @@ class SecEdgar:
                 filing_info = {
                     'accessionNumber': recent_filings['accessionNumber'][i],
                     'filingDate': recent_filings['filingDate'][i],
-                    'reportDate': recent_filings['reportDate'][i],
+                    'reportDate': recent_filings['reportDate'][i] if recent_filings['reportDate'][i] else
+                    recent_filings['filingDate'][i],
                     'form': recent_filings['form'][i],
                     'primaryDocument': recent_filings['primaryDocument'][i],
-                    'primaryDocumentDescription': recent_filings['primaryDocumentDescription'][i]
+                    # Handle missing primaryDocumentDescription gracefully
+                    'primaryDocumentDescription':
+                        recent_filings.get('primaryDocumentDescription', [''] * len(recent_filings['form']))[i] or 'N/A'
                 }
                 filtered_filings.append(filing_info)
         return filtered_filings
@@ -144,7 +148,7 @@ class SecEdgar:
             return []
 
         quarterly_filings = self.filter_filings_by_type(filings_data, '10-Q')  # Fixed: pass string, not list
-        annual_filings = self.filter_filings_by_type(filings_data, '10-K')    # Fixed: pass string, not list
+        annual_filings = self.filter_filings_by_type(filings_data, '10-K')  # Fixed: pass string, not list
 
         if year is not None:
             quarterly_filings = [
@@ -213,10 +217,39 @@ if apple_info:
     cik, name, ticker = apple_info
     print(f"Found {name} (Ticker: {ticker}, CIK: {cik})")
 
+    # test if we can get filings data first
     filings_data = se.get_filings_data(cik)
     if filings_data:
         print("Successfully retrieved filings data")
-        print(f"Available forms: {set(filings_data['filings']['recent']['form'][:10])}")  # Show first 10 forms
+        all_forms = filings_data['filings']['recent']['form']
+        print(f"Available forms (first 20): {set(all_forms[:20])}")
+        print(f"Total filings: {len(all_forms)}")
+
+        # check for 10-K and 10-Q forms
+        form_10k_count = all_forms.count('10-K')
+        form_10q_count = all_forms.count('10-Q')
+        print(f"10-K forms found: {form_10k_count}")
+        print(f"10-Q forms found: {form_10q_count}")
+
+        # some recent 10-K filings if they exist
+        if form_10k_count > 0:
+            print("Recent 10-K filings:")
+            count = 0
+            for i, form in enumerate(all_forms):
+                if form == '10-K' and count < 3:
+                    filing_date = filings_data['filings']['recent']['filingDate'][i]
+                    print(f"  - 10-K filed on: {filing_date}")
+                    count += 1
+
+        # some recent 10-Q filings if they exist
+        if form_10q_count > 0:
+            print("Recent 10-Q filings:")
+            count = 0
+            for i, form in enumerate(all_forms):
+                if form == '10-Q' and count < 3:
+                    filing_date = filings_data['filings']['recent']['filingDate'][i]
+                    print(f"  - 10-Q filed on: {filing_date}")
+                    count += 1
     else:
         print("Failed to retrieve filings data")
         exit()
